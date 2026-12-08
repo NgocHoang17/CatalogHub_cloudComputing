@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Navbar } from './components/Navbar.tsx';
 import { StatsCards } from './components/StatsCards.tsx';
 import { SearchBar } from './components/SearchBar.tsx';
@@ -39,12 +39,27 @@ export default function App() {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [deletingProduct, setDeletingProduct] = useState<Product | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Show Toast Helper
-  const showToast = (message: string, type: 'success' | 'error' = 'success') => {
+  const showToast = useCallback((message: string, type: 'success' | 'error' = 'success') => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
     setToast({ message, type });
-    setTimeout(() => setToast(null), 4000);
-  };
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 4000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   // Debounce search input (300ms)
   useEffect(() => {
@@ -130,10 +145,7 @@ export default function App() {
     const res = await api.createProduct(productData);
     if (res.success) {
       showToast(`Product "${productData.name}" created successfully!`, 'success');
-      await fetchProducts();
-      await fetchCategories();
-      await fetchStats();
-      await checkHealth();
+      await Promise.all([fetchProducts(), fetchCategories(), fetchStats(), checkHealth()]);
     }
   };
 
@@ -142,10 +154,7 @@ export default function App() {
     const res = await api.updateProduct(id, productData);
     if (res.success) {
       showToast(`Product "${productData.name || editingProduct?.name}" updated successfully!`, 'success');
-      await fetchProducts();
-      await fetchCategories();
-      await fetchStats();
-      await checkHealth();
+      await Promise.all([fetchProducts(), fetchCategories(), fetchStats(), checkHealth()]);
     }
   };
 
@@ -154,10 +163,13 @@ export default function App() {
     const res = await api.deleteProduct(id);
     if (res.success) {
       showToast(`Product "${deletingProduct?.name}" deleted successfully!`, 'success');
-      await fetchProducts();
-      await fetchCategories();
-      await fetchStats();
-      await checkHealth();
+      const shouldStepBackPage = products.length === 1 && page > 1;
+      if (shouldStepBackPage) {
+        setPage((prev) => Math.max(1, prev - 1));
+        await Promise.all([fetchCategories(), fetchStats(), checkHealth()]);
+      } else {
+        await Promise.all([fetchProducts(), fetchCategories(), fetchStats(), checkHealth()]);
+      }
     }
   };
 
@@ -368,6 +380,7 @@ export default function App() {
       <EditProductModal
         isOpen={!!editingProduct}
         product={editingProduct}
+        categories={categories}
         onClose={() => setEditingProduct(null)}
         onSubmit={handleUpdateProduct}
       />

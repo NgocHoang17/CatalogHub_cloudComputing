@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Product } from '../types/product.ts';
-import { Edit2, Trash2, ImageOff, CheckCircle2, AlertTriangle, XCircle } from 'lucide-react';
+import { Edit2, Trash2, ImageOff } from 'lucide-react';
+import { formatPrice } from '../utils/format.ts';
+import { StockBadge } from './StockBadge.tsx';
 
 interface ProductTableProps {
   products: Product[];
@@ -13,40 +15,7 @@ export const ProductTable: React.FC<ProductTableProps> = ({
   onEdit,
   onDelete,
 }) => {
-  const formatPrice = (val: number | string) => {
-    const num = typeof val === 'number' ? val : parseFloat(val);
-    if (isNaN(num)) return '$0.00';
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 2,
-    }).format(num);
-  };
-
-  const getStockBadge = (stock: number) => {
-    if (stock > 10) {
-      return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-          <span>In Stock ({stock})</span>
-        </span>
-      );
-    }
-    if (stock > 0) {
-      return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-          <AlertTriangle className="w-3 h-3 text-amber-600" />
-          <span>Low Stock ({stock})</span>
-        </span>
-      );
-    }
-    return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-        <XCircle className="w-3 h-3 text-rose-600" />
-        <span>Out of Stock</span>
-      </span>
-    );
-  };
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
@@ -72,13 +41,15 @@ export const ProductTable: React.FC<ProductTableProps> = ({
                 <td className="px-6 py-4">
                   <div className="flex items-center gap-3.5">
                     <div className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex-shrink-0 overflow-hidden flex items-center justify-center">
-                      {product.image_url ? (
+                      {product.image_url && !failedImages[product.image_url] ? (
                         <img
                           src={product.image_url}
                           alt={product.name}
                           className="w-full h-full object-cover"
-                          onError={(e) => {
-                            (e.target as HTMLElement).style.display = 'none';
+                          onError={() => {
+                            if (product.image_url) {
+                              setFailedImages((prev) => ({ ...prev, [product.image_url!]: true }));
+                            }
                           }}
                         />
                       ) : (
@@ -117,7 +88,7 @@ export const ProductTable: React.FC<ProductTableProps> = ({
 
                 {/* Stock Status */}
                 <td className="px-4 py-4 whitespace-nowrap">
-                  {getStockBadge(product.stock)}
+                  <StockBadge stock={product.stock} variant="table" />
                 </td>
 
                 {/* Actions */}

@@ -25,6 +25,10 @@ jobs:
         working-directory: ./server
         run: npm ci
 
+      - name: Run Backend Tests
+        working-directory: ./server
+        run: npm test
+
       - name: Compile TypeScript
         working-directory: ./server
         run: npm run build

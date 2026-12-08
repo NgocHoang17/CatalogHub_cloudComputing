@@ -1,5 +1,25 @@
 import { z } from 'zod';
 
+const MAX_DECIMAL_PRICE = 9999999999.99; // Matches MySQL DECIMAL(12, 2)
+const MAX_INT_STOCK = 2147483647; // Matches MySQL signed INT
+
+const imageUrlSchema = z
+  .string()
+  .trim()
+  .refine(
+    (val) => {
+      if (val === '') return true;
+      try {
+        const parsed = new URL(val);
+        return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+      } catch {
+        return false;
+      }
+    },
+    { message: 'Image URL must be a valid http:// or https:// URL' }
+  )
+  .optional();
+
 export const createProductSchema = z.object({
   body: z.object({
     sku: z.string({ required_error: 'SKU is required' })
@@ -14,9 +34,13 @@ export const createProductSchema = z.object({
     description: z.string().trim().optional().default(''),
     category: z.string().trim().min(1).default('General'),
     price: z.coerce.number({ required_error: 'Price is required' })
-      .min(0, 'Price must be a positive number'),
-    stock: z.coerce.number().int().min(0, 'Stock cannot be negative').default(0),
-    image_url: z.string().trim().url('Invalid image URL format').optional().or(z.literal('')),
+      .min(0, 'Price must be a positive number')
+      .max(MAX_DECIMAL_PRICE, `Price cannot exceed ${MAX_DECIMAL_PRICE}`),
+    stock: z.coerce.number().int()
+      .min(0, 'Stock cannot be negative')
+      .max(MAX_INT_STOCK, `Stock cannot exceed ${MAX_INT_STOCK}`)
+      .default(0),
+    image_url: imageUrlSchema,
   }),
 });
 
@@ -42,14 +66,27 @@ export const updateProductSchema = z.object({
   params: z.object({
     id: z.coerce.number().int().positive('Product ID must be a positive integer'),
   }),
-  body: z.object({
-    name: z.string().trim().min(2, 'Product name must be at least 2 characters').max(255).optional(),
-    description: z.string().trim().optional(),
-    category: z.string().trim().min(1).optional(),
-    price: z.coerce.number().min(0, 'Price must be a positive number').optional(),
-    stock: z.coerce.number().int().min(0, 'Stock cannot be negative').optional(),
-    image_url: z.string().trim().url('Invalid image URL format').optional().or(z.literal('')),
-  }),
+  body: z
+    .object({
+      name: z.string().trim().min(2, 'Product name must be at least 2 characters').max(255).optional(),
+      description: z.string().trim().optional(),
+      category: z.string().trim().min(1).optional(),
+      price: z.coerce
+        .number()
+        .min(0, 'Price must be a positive number')
+        .max(MAX_DECIMAL_PRICE, `Price cannot exceed ${MAX_DECIMAL_PRICE}`)
+        .optional(),
+      stock: z.coerce
+        .number()
+        .int()
+        .min(0, 'Stock cannot be negative')
+        .max(MAX_INT_STOCK, `Stock cannot exceed ${MAX_INT_STOCK}`)
+        .optional(),
+      image_url: imageUrlSchema,
+    })
+    .refine((data) => Object.keys(data).length > 0, {
+      message: 'At least one field must be provided for update',
+    }),
 });
 
 export type CreateProductInput = z.infer<typeof createProductSchema>['body'];
