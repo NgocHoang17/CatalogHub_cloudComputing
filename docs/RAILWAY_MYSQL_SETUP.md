@@ -153,9 +153,9 @@ Khi chuyển sang tab **Variables** của service MySQL, Railway đã tự độ
 >
 > **Đáp:** **HOÀN TOÀN KHÔNG CẦN!**
 > 
-> Hệ thống Backend của CatalogHub đã được tích hợp cơ chế tự động hóa cơ sở dữ liệu với **Knex.js** (tương tự như công cụ Spring Flyway). Khi Backend boot lên, đoạn mã trong [server.ts](file:///d:/My%20Folder/Cloud%20Computing/CatalogHub_cloudComputing/server/src/server.ts) sẽ:
+> Hệ thống Backend của CatalogHub đã được tích hợp cơ chế tự động hóa cơ sở dữ liệu với **Knex.js** (tương tự như công cụ Spring Flyway). Khi Backend boot lên, đoạn mã trong [server.ts](../server/src/server.ts) sẽ:
 > 1. Tự động kiểm tra và chạy `await db.migrate.latest()` để tạo bảng `products` và bảng lịch sử `knex_migrations`.
-> 2. Tự động chạy `await db.seed.run()` để kiểm tra và nạp sẵn 6 sản phẩm khởi tạo nếu bảng trống.
+> 2. Tự động chạy `await db.seed.run()` để kiểm tra và nạp sẵn **27 sản phẩm mẫu** (thuộc 11 danh mục) nếu bảng chưa được seed.
 > 
 > Do đó, cơ sở dữ liệu MySQL trên đám mây sẽ **tự động hoàn chỉnh cấu trúc và dữ liệu** ngay trong lần deploy đầu tiên của Backend.
 
@@ -257,18 +257,18 @@ Cuộn xuống cuối tab **Settings**:
 ### 4.1. Thiết lập biến môi trường qua Raw Editor
 Chuyển sang tab **Variables** của service Backend:
 1. Bấm nút **`Raw Editor`**.
-2. Dán đầy đủ danh sách cấu hình sau (thay thế mật khẩu bằng mật khẩu lấy từ service MySQL):
+2. Dán đầy đủ danh sách cấu hình sau (sử dụng **Railway Reference Variables** `${{MySQL.*}}` để tham chiếu động, tuyệt đối **không** hardcode mật khẩu thật vào mã nguồn hay tài liệu công khai):
 
 ```env
 NODE_ENV=production
 PORT=5000
-CLIENT_ORIGIN=*
-MYSQLHOST=mysql.railway.internal
-MYSQLPORT=3306
-MYSQLUSER=root
-MYSQLPASSWORD=iZkqyHoGtQkXLNKuvBfMemXFaujWrwPy
-MYSQLDATABASE=railway
-MYSQL_URL=mysql://root:iZkqyHoGtQkXLNKuvBfMemXFaujWrwPy@mysql.railway.internal:3306/railway
+CLIENT_ORIGIN=https://catalog.nhuhuy.id.vn
+MYSQLHOST=${{MySQL.MYSQLHOST}}
+MYSQLPORT=${{MySQL.MYSQLPORT}}
+MYSQLUSER=${{MySQL.MYSQLUSER}}
+MYSQLPASSWORD=${{MySQL.MYSQLPASSWORD}}
+MYSQLDATABASE=${{MySQL.MYSQLDATABASE}}
+MYSQL_URL=${{MySQL.MYSQL_URL}}
 ```
 
 ![Raw Editor Backend Variables](./images/Screenshot%202026-11-08%20114612.png)
@@ -291,7 +291,7 @@ Ngoài việc cấu hình riêng lẻ trong service Backend, bạn có thể thi
 
 ## 5. Cơ chế Vòng đời Tự động hóa Cơ sở dữ liệu (Knex.js Lifecycle)
 
-Tệp khởi động [server.ts](file:///d:/My%20Folder/Cloud%20Computing/CatalogHub_cloudComputing/server/src/server.ts) được thiết kế theo chuẩn Enterprise Cloud-Native:
+Tệp khởi động [server.ts](../server/src/server.ts) được thiết kế theo chuẩn Enterprise Cloud-Native:
 
 ```mermaid
 sequenceDiagram
@@ -313,8 +313,8 @@ sequenceDiagram
     DB-->>Knex: ✅ Migrations up to date
 
     App->>Knex: Gọi db.seed.run()
-    Knex->>DB: Kiểm tra số lượng bản ghi (Nếu = 0 thì nạp 6 sản phẩm)
-    DB-->>Knex: ✅ 6 Seed products inserted
+    Knex->>DB: Kiểm tra dữ liệu (Nếu chưa seed thì nạp 27 sản phẩm mẫu)
+    DB-->>Knex: ✅ 27 Seed products verified
 
     App->>RW: Mở cổng lắng nghe 0.0.0.0:5000
     RW->>App: Gửi HTTP GET /api/health (Railway Healthcheck)
@@ -353,7 +353,7 @@ curl -X GET https://catalog-cloud-computing-production.up.railway.app/api/health
   "database": {
     "status": "CONNECTED",
     "latencyMs": 2,
-    "totalProducts": 6
+    "totalProducts": 27
   },
   "cloudPlatform": "Railway.app"
 }
@@ -380,7 +380,7 @@ curl -X GET https://catalog-cloud-computing-production.up.railway.app/api/produc
       "description": "Laptop cao cấp cho lập trình viên và thiết kế đồ họa",
       "created_at": "2026-11-08T02:00:00.000Z"
     },
-    ... (toàn bộ 6 sản phẩm mẫu)
+    ... (toàn bộ 27 sản phẩm mẫu thuộc 11 danh mục)
   ]
 }
 ```
@@ -448,18 +448,33 @@ Khi kết nối GitHub repo, Railway mặc định chọn nhánh **`main`**. Nh�
 Trên nền tảng Cloud container, thời gian khởi động của container Backend có thể nhanh hơn thời gian MySQL nạp xong dữ liệu và mở port 3306. Nếu Backend chỉ thử kết nối 1 lần duy nhất, container sẽ lập tức crash với lỗi `ECONNREFUSED`.
 
 #### ✅ Giải pháp đã tích hợp trong mã nguồn:
-Trong tệp [database.ts](file:///d:/My%20Folder/Cloud%20Computing/CatalogHub_cloudComputing/server/src/config/database.ts), hệ thống triển khai thuật toán **Exponential Backoff Retry**:
+Trong tệp [database.ts](../server/src/config/database.ts), hệ thống triển khai thuật toán **Exponential Backoff Retry** (thời gian chờ tăng gấp đôi sau mỗi lần thất bại: `1s → 2s → 4s → 8s → 16s`, có trần `maxDelayMs`):
 ```typescript
-export async function assertDatabaseConnection(maxRetries = 5, delayMs = 3000): Promise<void> {
+export function calculateBackoffDelay(
+  attempt: number,
+  baseDelayMs = 1000,
+  maxDelayMs = 16000
+): number {
+  return Math.min(baseDelayMs * Math.pow(2, Math.max(0, attempt - 1)), maxDelayMs);
+}
+
+export async function assertDatabaseConnection(
+  maxRetries = 5,
+  baseDelayMs = 1000,
+  maxDelayMs = 16000
+): Promise<void> {
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
       await db.raw('SELECT 1 + 1 AS check_status');
       console.log('✅ [Database] Knex connection established successfully.');
       return;
     } catch (err: any) {
-      console.warn(`⚠️ [Database] Connection attempt ${attempt}/${maxRetries} failed: ${err.message}`);
       if (attempt < maxRetries) {
-        await new Promise((r) => setTimeout(r, delayMs));
+        const backoffMs = calculateBackoffDelay(attempt, baseDelayMs, maxDelayMs);
+        console.warn(
+          `⚠️ [Database] Connection attempt ${attempt}/${maxRetries} failed: ${err.message}. Retrying in ${backoffMs}ms (exponential backoff)...`
+        );
+        await new Promise((r) => setTimeout(r, backoffMs));
       } else {
         throw new Error(`Failed to connect to MySQL after ${maxRetries} attempts: ${err.message}`);
       }
@@ -474,22 +489,22 @@ export async function assertDatabaseConnection(maxRetries = 5, delayMs = 3000): 
 ### Case 4: Xử lý chặn Cross-Origin (CORS) từ Cloudflare Pages
 
 #### 🔍 Nguy cơ:
-Khi Frontend được deploy lên Cloudflare Pages (`https://cataloghub-client.pages.dev`), các request gọi REST API sang Railway sẽ bị trình duyệt chặn nếu Backend chưa cấu hình CORS cho phép origin này.
+Khi Frontend được deploy lên Cloudflare Pages (`https://catalog.nhuhuy.id.vn` hoặc `https://*.pages.dev`), các request gọi REST API sang Railway sẽ bị trình duyệt chặn nếu Backend chưa cấu hình CORS cho phép origin này.
 
 #### ✅ Giải pháp:
 1. Trong tab **Variables** của Backend trên Railway, đặt:
    ```env
-   CLIENT_ORIGIN=https://cataloghub-client.pages.dev
+   CLIENT_ORIGIN=https://catalog.nhuhuy.id.vn
    ```
-2. Mã nguồn Express trong [app.ts](file:///d:/My%20Folder/Cloud%20Computing/CatalogHub_cloudComputing/server/src/app.ts) đã được cấu hình tự động chấp nhận cả nguồn phát triển cục bộ và mọi domain kết thúc bằng `.pages.dev`:
+2. Mã nguồn Express trong [app.ts](../server/src/app.ts) kiểm tra chặt chẽ origin thông qua hàm `isOriginAllowed()` (hỗ trợ danh sách `CLIENT_ORIGIN` phân tách bằng dấu phẩy, tên miền preview `https://*.pages.dev`, `localhost` khi dev, và **chặn hoàn toàn với HTTP 403** mọi origin không hợp lệ):
    ```typescript
    app.use(cors({
      origin: (origin, callback) => {
-       if (!origin || origin.endsWith('.pages.dev') || origin === env.CLIENT_ORIGIN || origin.includes('localhost')) {
+       if (isOriginAllowed(origin)) {
          return callback(null, true);
        }
-       callback(new Error('Blocked by CORS policy'));
+       return callback(new AppError('Blocked by CORS policy', 403));
      },
-     credentials: true
+     credentials: true,
    }));
    ```

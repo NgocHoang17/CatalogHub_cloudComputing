@@ -48,7 +48,7 @@
 * Giao tiếp giữa Backend và Database diễn ra qua mạng riêng ảo nội bộ `mysql.railway.internal:3306` (mã hóa WireGuard, độ trễ < 2ms, miễn phí egress).
 
 ### 3. Thiết kế Cơ sở dữ liệu & Tự động hóa Migration (Knex.js Lifecycle):
-* Thiết kế bảng `products` (id, name, category, price, stock, description, created_at).
+* Thiết kế bảng `products` (`id`, `sku`, `name`, `description`, `category`, `price`, `stock`, `image_url`, `created_at`, `updated_at`).
 * Cơ chế tự động chạy `db.migrate.latest()` và `db.seed.run()` khi server khởi động (tương tự Spring Boot Flyway) $\rightarrow$ Không cần thao tác gõ SQL thủ công trên Production.
 
 ---

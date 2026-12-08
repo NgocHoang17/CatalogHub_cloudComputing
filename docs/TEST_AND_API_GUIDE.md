@@ -30,7 +30,7 @@ npm test
 - `tests/product.schema.test.ts` — Zod validation, SKU normalization, `http(s)` image URL enforcement, MySQL `DECIMAL(12,2)` / `INT` bounds, and empty `PUT` rejection.
 - `tests/product.service.test.ts` — Pagination calculation, duplicate SKU `409` conflict, `404` checks, categories, stats, and health metrics.
 - `tests/error.middleware.test.ts` — `MulterError` (`413`/`400`), MySQL `ER_DUP_ENTRY` (`409`), production `500` error masking, and SQL `LIKE` wildcard escaping.
-- `tests/app.api.test.ts` — Express HTTP routing, `404` handler, validation `400`, creation `201`, and `503 DEGRADED` health response.
+- `tests/app.api.test.ts` — Express HTTP routing, `404` handler, validation `400`, creation `201`, `503 DEGRADED` health response, CORS allowlist enforcement, and exponential backoff calculation (34 tests total).
 
 ---
 
@@ -54,7 +54,7 @@ curl -X GET "https://your-backend.up.railway.app/api/health" \
   "database": {
     "status": "CONNECTED",
     "latencyMs": 2,
-    "totalProducts": 6
+    "totalProducts": 27
   },
   "cloudPlatform": "Railway.app"
 }
@@ -66,7 +66,7 @@ curl -X GET "https://your-backend.up.railway.app/api/health" \
 Searches across product `name`, `sku`, and `description`.
 
 ```bash
-curl -X GET "https://your-backend.up.railway.app/api/products?search=Gateway" \
+curl -X GET "https://your-backend.up.railway.app/api/products?search=MacBook" \
   -H "Accept: application/json"
 ```
 
@@ -76,14 +76,14 @@ curl -X GET "https://your-backend.up.railway.app/api/products?search=Gateway" \
   "success": true,
   "data": [
     {
-      "id": 2,
-      "sku": "NET-ROUTER-99",
-      "name": "Dual-Band Mesh Cloud Gateway",
-      "description": "Enterprise-grade mesh gateway with automated failover...",
-      "category": "Networking",
-      "price": "289.50",
-      "stock": 42,
-      "image_url": "https://images.unsplash.com/photo-1544197150-b99a580bb7a8?w=800&auto=format&fit=crop&q=60",
+      "id": 1,
+      "sku": "LAP-MBP-16",
+      "name": "MacBook Pro 16\" M3 Max",
+      "description": "Apple M3 Max chip with 14-core CPU, 30-core GPU, 36GB Unified Memory, and 1TB ultra-fast SSD storage.",
+      "category": "Computers",
+      "price": "3499.00",
+      "stock": 12,
+      "image_url": "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=800&auto=format&fit=crop&q=60",
       "created_at": "2026-11-07T13:00:00.000Z",
       "updated_at": "2026-11-07T13:00:00.000Z"
     }

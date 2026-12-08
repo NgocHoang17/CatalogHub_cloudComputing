@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { productController } from '../controllers/product.controller.js';
 import { validate } from '../middlewares/validate.middleware.js';
+import { writeRateLimiter } from '../middlewares/rateLimit.middleware.js';
 import {
   createProductSchema,
   getProductsQuerySchema,
@@ -18,6 +19,7 @@ router.get(
 
 router.post(
   '/',
+  writeRateLimiter,
   validate(createProductSchema),
   productController.createProduct.bind(productController)
 );
@@ -40,12 +42,14 @@ router.get(
 
 router.put(
   '/:id',
+  writeRateLimiter,
   validate(updateProductSchema),
   productController.updateProduct.bind(productController)
 );
 
 router.delete(
   '/:id',
+  writeRateLimiter,
   validate(productIdParamSchema),
   productController.deleteProduct.bind(productController)
 );
