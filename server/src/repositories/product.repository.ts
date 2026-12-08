@@ -1,28 +1,29 @@
+import type { Knex } from 'knex';
 import { db } from '../config/database.js';
-import { Product, CreateProductDTO, ProductFilterParams } from '../types/index.js';
+import { Product, CreateProductDTO } from '../types/index.js';
+
+export interface ProductFilterCriteria {
+  search?: string;
+  category?: string;
+  stockStatus?: 'all' | 'in_stock' | 'low_stock' | 'out_of_stock';
+}
+
+export function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
 
 export class ProductRepository {
-  /**
-   * Find products with filtering, searching, sorting, and pagination
-   */
-  async findProducts(params: {
-    search?: string;
-    category?: string;
-    stockStatus?: 'all' | 'in_stock' | 'low_stock' | 'out_of_stock';
-    sortBy: string;
-    order: 'ASC' | 'DESC';
-    offset: number;
-    limit: number;
-  }): Promise<Product[]> {
-    const { search, category, stockStatus, sortBy, order, offset, limit } = params;
-    const query = db<Product>('products').select('*');
+  private applyFilters(query: Knex.QueryBuilder, filters: ProductFilterCriteria): Knex.QueryBuilder {
+    const { search, category, stockStatus } = filters;
 
     if (search) {
+      const escaped = escapeLikePattern(search);
+      const pattern = `%${escaped}%`;
       query.where((builder) => {
         builder
-          .where('name', 'like', `%${search}%`)
-          .orWhere('sku', 'like', `%${search}%`)
-          .orWhere('description', 'like', `%${search}%`);
+          .where('name', 'like', pattern)
+          .orWhere('sku', 'like', pattern)
+          .orWhere('description', 'like', pattern);
       });
     }
 
@@ -39,6 +40,25 @@ export class ProductRepository {
         query.andWhere('stock', '<=', 0);
       }
     }
+
+    return query;
+  }
+
+  /**
+   * Find products with filtering, searching, sorting, and pagination
+   */
+  async findProducts(params: ProductFilterCriteria & {
+    sortBy: string;
+    order: 'ASC' | 'DESC';
+    offset: number;
+    limit: number;
+  }): Promise<Product[]> {
+    const { search, category, stockStatus, sortBy, order, offset, limit } = params;
+    const query = this.applyFilters(db<Product>('products').select('*'), {
+      search,
+      category,
+      stockStatus,
+    });
 
     query.orderBy(sortBy, order);
     query.limit(limit).offset(offset);
@@ -49,37 +69,8 @@ export class ProductRepository {
   /**
    * Count total matching products for pagination metadata
    */
-  async countProducts(params: {
-    search?: string;
-    category?: string;
-    stockStatus?: 'all' | 'in_stock' | 'low_stock' | 'out_of_stock';
-  }): Promise<number> {
-    const { search, category, stockStatus } = params;
-    const query = db('products').count('id as total');
-
-    if (search) {
-      query.where((builder) => {
-        builder
-          .where('name', 'like', `%${search}%`)
-          .orWhere('sku', 'like', `%${search}%`)
-          .orWhere('description', 'like', `%${search}%`);
-      });
-    }
-
-    if (category && category !== 'All') {
-      query.andWhere('category', category);
-    }
-
-    if (stockStatus && stockStatus !== 'all') {
-      if (stockStatus === 'in_stock') {
-        query.andWhere('stock', '>', 10);
-      } else if (stockStatus === 'low_stock') {
-        query.andWhereBetween('stock', [1, 10]);
-      } else if (stockStatus === 'out_of_stock') {
-        query.andWhere('stock', '<=', 0);
-      }
-    }
-
+  async countProducts(params: ProductFilterCriteria): Promise<number> {
+    const query = this.applyFilters(db('products').count('id as total'), params);
     const result = await query.first();
     return Number(result?.total || 0);
   }

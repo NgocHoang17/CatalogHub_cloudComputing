@@ -151,5 +151,38 @@ describe('Product Zod Schemas', () => {
         expect(result.data.body.stock).toBe(15);
       }
     });
+
+    it('rejects empty update body', () => {
+      const result = updateProductSchema.safeParse({
+        params: { id: '7' },
+        body: {},
+      });
+
+      expect(result.success).toBe(false);
+    });
+
+    it('rejects non-http(s) image_url protocols and overflowing price/stock', () => {
+      expect(
+        createProductSchema.safeParse({
+          body: {
+            sku: 'XSS-01',
+            name: 'Unsafe Image',
+            price: 10,
+            image_url: 'javascript:alert(1)',
+          },
+        }).success
+      ).toBe(false);
+
+      expect(
+        createProductSchema.safeParse({
+          body: {
+            sku: 'BIG-01',
+            name: 'Overflow Product',
+            price: 999999999999,
+            stock: 3000000000,
+          },
+        }).success
+      ).toBe(false);
+    });
   });
 });
