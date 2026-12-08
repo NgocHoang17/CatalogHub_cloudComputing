@@ -6,6 +6,7 @@ import { ImageUpload } from './ImageUpload.tsx';
 interface EditProductModalProps {
   isOpen: boolean;
   product: Product | null;
+  categories?: string[];
   onClose: () => void;
   onSubmit: (id: number, data: Partial<CreateProductDTO>) => Promise<void>;
 }
@@ -13,6 +14,7 @@ interface EditProductModalProps {
 export const EditProductModal: React.FC<EditProductModalProps> = ({
   isOpen,
   product,
+  categories = [],
   onClose,
   onSubmit,
 }) => {
@@ -32,7 +34,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
       setFormData({
         name: product.name || '',
         category: product.category || 'General',
-        price: String(product.price || ''),
+        price: product.price !== undefined && product.price !== null ? String(product.price) : '',
         stock: String(product.stock ?? 0),
         image_url: product.image_url || '',
         description: product.description || '',
@@ -40,6 +42,17 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
       setError(null);
     }
   }, [product]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, submitting, onClose]);
 
   if (!isOpen || !product) return null;
 
@@ -54,12 +67,26 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
     setSubmitting(true);
 
     try {
+      const parsedPrice = parseFloat(formData.price);
+      if (Number.isNaN(parsedPrice) || parsedPrice < 0) {
+        setError('Please enter a valid non-negative price.');
+        setSubmitting(false);
+        return;
+      }
+
+      const parsedStock = parseInt(formData.stock, 10);
+      if (Number.isNaN(parsedStock) || parsedStock < 0) {
+        setError('Please enter a valid non-negative stock quantity.');
+        setSubmitting(false);
+        return;
+      }
+
       await onSubmit(product.id, {
         name: formData.name.trim(),
         category: formData.category.trim(),
-        price: parseFloat(formData.price) || 0,
-        stock: parseInt(formData.stock, 10) || 0,
-        image_url: formData.image_url.trim() || undefined,
+        price: parsedPrice,
+        stock: parsedStock,
+        image_url: formData.image_url.trim(),
         description: formData.description.trim(),
       });
       onClose();
@@ -71,9 +98,14 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200"
+      onClick={() => {
+        if (!submitting) onClose();
+      }}
+    >
       <div
-        className="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-200"
+        className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-white rounded-2xl shadow-2xl border border-slate-200 animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -133,12 +165,18 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
                 <input
                   type="text"
                   name="category"
+                  list="edit-category-suggestions"
                   required
                   value={formData.category}
                   onChange={handleChange}
                   placeholder="e.g. Computers"
                   className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                 />
+                <datalist id="edit-category-suggestions">
+                  {categories.map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
               </div>
             </div>
 
