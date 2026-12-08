@@ -16,8 +16,9 @@ vi.mock('../src/services/product.service.js', () => ({
   productService: mockProductService,
 }));
 
-import app from '../src/app.js';
+import app, { isOriginAllowed } from '../src/app.js';
 import { AppError } from '../src/middlewares/error.middleware.js';
+import { calculateBackoffDelay } from '../src/config/database.js';
 
 describe('CatalogHub Express API', () => {
   beforeEach(() => {
@@ -149,5 +150,32 @@ describe('CatalogHub Express API', () => {
       status: 'DEGRADED',
       error: 'DB connection refused',
     });
+  });
+
+  it('enforces CORS origin allowlist and blocks unauthorized origins in production', () => {
+    const allowed = 'https://catalog.nhuhuy.id.vn, https://admin.nhuhuy.id.vn';
+
+    expect(isOriginAllowed(undefined, allowed, 'production')).toBe(true);
+    expect(isOriginAllowed('https://catalog.nhuhuy.id.vn', allowed, 'production')).toBe(true);
+    expect(isOriginAllowed('https://admin.nhuhuy.id.vn', allowed, 'production')).toBe(true);
+    expect(isOriginAllowed('https://preview-123.pages.dev', allowed, 'production')).toBe(true);
+
+    // Block untrusted domains and spoofed *.pages.dev URLs
+    expect(isOriginAllowed('https://evil.example.com', allowed, 'production')).toBe(false);
+    expect(isOriginAllowed('https://evil.com/.pages.dev', allowed, 'production')).toBe(false);
+    expect(isOriginAllowed('http://localhost:5173', allowed, 'production')).toBe(false);
+
+    // Allow localhost outside production and wildcard when explicitly configured
+    expect(isOriginAllowed('http://localhost:5173', allowed, 'development')).toBe(true);
+    expect(isOriginAllowed('https://anything.example.com', '*', 'production')).toBe(true);
+  });
+
+  it('computes capped exponential backoff delays for database retries', () => {
+    expect(calculateBackoffDelay(1, 1000, 16000)).toBe(1000);
+    expect(calculateBackoffDelay(2, 1000, 16000)).toBe(2000);
+    expect(calculateBackoffDelay(3, 1000, 16000)).toBe(4000);
+    expect(calculateBackoffDelay(4, 1000, 16000)).toBe(8000);
+    expect(calculateBackoffDelay(5, 1000, 16000)).toBe(16000);
+    expect(calculateBackoffDelay(6, 1000, 16000)).toBe(16000);
   });
 });

@@ -154,7 +154,7 @@ Nếu không có cấu hình rewrite trên web server:
 * Người dùng truy cập đường dẫn con hoặc bấm F5 tải lại tại `https://catalog.nhuhuy.id.vn/add` $\rightarrow$ Máy chủ Cloudflare sẽ báo lỗi **404 Not Found** vì trên disk không có file vật lý tên là `add`.
 
 ### ✅ Giải pháp đã tích hợp:
-Mã nguồn dự án tại thư mục [client/public/_redirects](file:///d:/My%20Folder/Cloud%20Computing/CatalogHub_cloudComputing/client/public/_redirects) đã chứa nội dung:
+Mã nguồn dự án tại thư mục [client/public/_redirects](../client/public/_redirects) đã chứa nội dung:
 ```text
 /*    /index.html   200
 ```
@@ -190,7 +190,7 @@ Mở trình duyệt và truy cập vào tên miền chính thức:
    * Góc trên cùng bên phải thanh Header xuất hiện chấm xanh phát sáng với trạng thái:
      **`Railway Live (XXms)`** (Đã ping thành công tới `GET /api/health` của Railway).
 3. **Kiểm tra Nghiệp vụ Dữ liệu:**
-   * Danh sách 6 sản phẩm mẫu từ MySQL hiển thị đầy đủ thông tin: hình ảnh, tên sản phẩm, danh mục, giá bán và số lượng tồn kho.
+   * Danh sách 27 sản phẩm mẫu từ MySQL hiển thị đầy đủ thông tin: hình ảnh, tên sản phẩm, danh mục, giá bán và số lượng tồn kho.
    * Thử tìm kiếm sản phẩm bằng thanh Search: Danh sách cập nhật tức thì theo từ khóa.
    * Thử lọc theo từng danh mục (Laptops, Smartphones, Accessories,...).
    * Bấm nút **"Thêm sản phẩm mới"** $\rightarrow$ Điền thông tin và bấm Submit $\rightarrow$ Sản phẩm mới được ghi thành công vào Database MySQL trên Railway và lập tức hiển thị lên giao diện.

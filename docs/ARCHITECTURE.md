@@ -55,7 +55,7 @@ flowchart LR
 | Component | Cloud Provider | Cloud Model | Responsibilities & Abstraction Level |
 | :--- | :--- | :--- | :--- |
 | **Frontend Web** | **Cloudflare Pages** | **Edge CDN / Jamstack** | Code is distributed across 300+ Edge locations. Zero cold starts, automatic SSL termination, and unlimited DDoS protection without managing servers. |
-| **Backend REST API** | **Railway.app** | **PaaS (Platform as a Service)** | Automatic Nixpacks containerization from Git commits, healthcheck-driven rollbacks, and automatic environment provisioning. |
+| **Backend REST API** | **Railway.app** | **PaaS (Platform as a Service)** | Multi-stage Dockerfile containerization (unprivileged Node.js 20 Alpine), healthcheck-driven zero-downtime rollbacks, and automatic environment provisioning. |
 | **Database** | **Railway.app** | **DBaaS (Database as a Service)** | Managed MySQL 8.0 instance with persistent volumes, zero public attack surface, and private inter-service DNS. |
 | **Inter-Service Mesh** | **Railway Private Network** | **SDN (Software-Defined Network)** | Encrypted WireGuard virtual mesh linking the backend container and database without traversing public transit. |
 
@@ -80,7 +80,7 @@ The backend follows the enterprise **Layered Architecture (N-Tier)**:
 
 ```mermaid
 flowchart LR
-    Request["HTTP Request"] --> Middlewares["Middlewares\n(Helmet, CORS, Morgan, Zod Validator)"]
+    Request["HTTP Request"] --> Middlewares["Middlewares\n(Helmet, CORS, Rate Limiter, Morgan, Zod Validator)"]
     Middlewares --> Controller["Product Controller\n(HTTP Status, Request/Response mapping)"]
     Controller --> Service["Product Service\n(Business Logic, SKU conflict detection)"]
     Service --> Repository["Product Repository\n(Knex Query Builder, DB abstraction)"]
@@ -88,10 +88,10 @@ flowchart LR
 ```
 
 ### Layer Breakdown:
-1. **Schema Layer ([server/src/schemas/product.schema.js](../server/src/schemas/product.schema.js)):** Defines strict runtime schema validation using **Zod**. Rejects malformed requests before they hit controllers.
-2. **Controller Layer ([server/src/controllers/product.controller.js](../server/src/controllers/product.controller.js)):** Responsible solely for HTTP handling, invoking appropriate services, and returning formatted JSON responses.
-3. **Service Layer ([server/src/services/product.service.js](../server/src/services/product.service.js)):** Contains pure business logic (e.g., verifying SKU uniqueness before creation, orchestrating health metrics).
-4. **Repository Layer ([server/src/repositories/product.repository.js](../server/src/repositories/product.repository.js)):** Encapsulates SQL data access using Knex query builder, ensuring complete protection against SQL Injection.
+1. **Schema Layer ([server/src/schemas/product.schema.ts](../server/src/schemas/product.schema.ts)):** Defines strict runtime schema validation using **Zod**. Rejects malformed requests before they hit controllers.
+2. **Controller Layer ([server/src/controllers/product.controller.ts](../server/src/controllers/product.controller.ts)):** Responsible solely for HTTP handling, invoking appropriate services, and returning formatted JSON responses.
+3. **Service Layer ([server/src/services/product.service.ts](../server/src/services/product.service.ts)):** Contains pure business logic (e.g., verifying SKU uniqueness before creation, orchestrating health metrics).
+4. **Repository Layer ([server/src/repositories/product.repository.ts](../server/src/repositories/product.repository.ts)):** Encapsulates SQL data access using Knex query builder, ensuring complete protection against SQL Injection.
 5. **Database Migrations ([server/src/database/migrations/](../server/src/database/migrations/)):** Managed via **Knex.js**, providing version-controlled, reversible database evolutions (`knex_migrations` tracking table).
 
 ---
@@ -106,7 +106,7 @@ In the Java Spring ecosystem, **Flyway** is used to manage database versioning. 
 | **Forward Migration** | `V1__init.sql` | `20240101000000_create_products_table.js` (`up`) |
 | **Rollback Capability** | Flyway Teams / Undo scripts | `knex migrate:rollback` (`down`) |
 | **CLI Commands** | `flyway:migrate` | `npm run migrate` |
-| **Automated On-Boot** | Runs automatically on Spring context boot | Executed during `server.js` bootstrap (`db.migrate.latest()`) |
+| **Automated On-Boot** | Runs automatically on Spring context boot | Executed during `server.ts` (`dist/server.js`) bootstrap (`db.migrate.latest()`) |
 
 ---
 
