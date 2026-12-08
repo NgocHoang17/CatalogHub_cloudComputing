@@ -1,6 +1,8 @@
 import React from 'react';
-import { CheckCircle2, AlertTriangle, XCircle, LucideIcon, Pencil, Trash2 } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 import { Product } from '../types/product.ts';
+import { formatPrice } from '../utils/format.ts';
+import { StockBadge } from './StockBadge.tsx';
 
 const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1526738549149-8e07eca6c147?w=800&auto=format&fit=crop&q=60';
 
@@ -11,19 +13,7 @@ interface ProductCardProps {
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({ product, onEdit, onDelete }) => {
-  const formattedPrice = new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-  }).format(Number(product.price));
-
-  const getStockStatus = (stock: number): { label: string; color: string; icon: LucideIcon } => {
-    if (stock > 10) return { label: `${stock} in stock`, color: 'text-emerald-600 bg-emerald-50', icon: CheckCircle2 };
-    if (stock > 0) return { label: `Only ${stock} left`, color: 'text-amber-600 bg-amber-50', icon: AlertTriangle };
-    return { label: 'Out of stock', color: 'text-rose-600 bg-rose-50', icon: XCircle };
-  };
-
-  const stockStatus = getStockStatus(product.stock);
-  const StatusIcon = stockStatus.icon;
+  const formattedPrice = formatPrice(product.price);
 
   return (
     <article className="group bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-xl hover:border-slate-300 transition-all duration-300 flex flex-col">
@@ -67,10 +57,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onEdit, onDel
             <span className="text-lg font-extrabold text-slate-900">{formattedPrice}</span>
           </div>
 
-          <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${stockStatus.color}`}>
-            <StatusIcon className="w-3.5 h-3.5" />
-            <span>{stockStatus.label}</span>
-          </div>
+          <StockBadge stock={product.stock} variant="card" />
         </div>
 
         {/* Action Controls */}

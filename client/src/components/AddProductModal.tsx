@@ -1,7 +1,17 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Loader2 } from 'lucide-react';
 import { CreateProductDTO } from '../types/product.ts';
 import { ImageUpload } from './ImageUpload.tsx';
+
+const INITIAL_FORM_DATA = {
+  sku: '',
+  name: '',
+  category: 'Computers',
+  price: '',
+  stock: '10',
+  image_url: '',
+  description: '',
+};
 
 interface AddProductModalProps {
   isOpen: boolean;
@@ -11,17 +21,25 @@ interface AddProductModalProps {
 }
 
 export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, categories = [], onClose, onSubmit }) => {
-  const [formData, setFormData] = useState({
-    sku: '',
-    name: '',
-    category: 'Computers',
-    price: '',
-    stock: '10',
-    image_url: '',
-    description: '',
-  });
+  const [formData, setFormData] = useState(INITIAL_FORM_DATA);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setFormData(INITIAL_FORM_DATA);
+      setError(null);
+      return;
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, submitting, onClose]);
 
   if (!isOpen) return null;
 
@@ -45,6 +63,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, catego
         image_url: formData.image_url.trim() || undefined,
         description: formData.description.trim(),
       });
+      setFormData(INITIAL_FORM_DATA);
+      setError(null);
       onClose();
     } catch (err: any) {
       setError(err.message || 'An unexpected error occurred');
@@ -54,9 +74,14 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, catego
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div 
-        className="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-200"
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200"
+      onClick={() => {
+        if (!submitting) onClose();
+      }}
+    >
+      <div
+        className="w-full max-w-lg max-h-[90vh] overflow-y-auto bg-white rounded-2xl shadow-2xl border border-slate-200 animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
