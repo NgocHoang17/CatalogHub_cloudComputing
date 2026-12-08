@@ -8,9 +8,29 @@ This guide provides exhaustive test scenarios, API specifications, and ready-to-
 
 | Requirement | Endpoint | Method | Key Test Criteria |
 | :--- | :--- | :--- | :--- |
-| **Search Products** | `/api/products` | `GET` | Keyword search across SKU/name/description, category filtering, price/date sorting, pagination |
-| **Add Product** | `/api/products` | `POST` | Zod schema validation, duplicate SKU prevention (409 Conflict), database persistence |
+| **Search Products** | `/api/products` | `GET` | Keyword search across SKU/name/description (wildcard-safe), category/stock filtering, sorting, pagination |
+| **Add Product** | `/api/products` | `POST` | Zod schema validation, duplicate SKU prevention (`409 Conflict`), database persistence |
+| **Get / Update / Delete Product** | `/api/products/:id` | `GET`, `PUT`, `DELETE` | Positive integer ID validation, non-empty update body check, `404 Not Found` handling |
+| **Inventory Stats** | `/api/products/stats` | `GET` | Real-time aggregate counts (total products, stock value, low stock, out of stock) |
+| **Image Upload** | `/api/upload` | `POST` | Multipart upload (`image`), 5MB limit (`413 Payload Too Large`), Cloudinary URL response |
 | **Health & Latency** | `/api/health` | `GET` | Live MySQL connection check, query latency measurement (ms), uptime, platform identification |
+
+---
+
+## 🤖 Automated Backend Test Suite (Vitest + Supertest)
+
+CatalogHub includes a fast, self-contained automated test suite in `server/tests/` that runs in ~1–2 seconds with mocked repository/database layers (no live MySQL or Railway instance required) and executes automatically in GitHub Actions CI on every push/PR to `develop`.
+
+```bash
+cd server
+npm test
+```
+
+**Test coverage includes:**
+- `tests/product.schema.test.ts` — Zod validation, SKU normalization, `http(s)` image URL enforcement, MySQL `DECIMAL(12,2)` / `INT` bounds, and empty `PUT` rejection.
+- `tests/product.service.test.ts` — Pagination calculation, duplicate SKU `409` conflict, `404` checks, categories, stats, and health metrics.
+- `tests/error.middleware.test.ts` — `MulterError` (`413`/`400`), MySQL `ER_DUP_ENTRY` (`409`), production `500` error masking, and SQL `LIKE` wildcard escaping.
+- `tests/app.api.test.ts` — Express HTTP routing, `404` handler, validation `400`, creation `201`, and `503 DEGRADED` health response.
 
 ---
 
@@ -173,5 +193,53 @@ curl -X POST "https://your-backend.up.railway.app/api/products" \
     }
   ]
 }
+```
+
+---
+
+### Scenario 7: Get Single Product by ID
+```bash
+curl -X GET "https://your-backend.up.railway.app/api/products/1" \
+  -H "Accept: application/json"
+```
+
+---
+
+### Scenario 8: Update an Existing Product
+Updates selected fields (empty `{}` body is rejected with `400 Bad Request`; sending `"image_url": ""` clears the image).
+
+```bash
+curl -X PUT "https://your-backend.up.railway.app/api/products/1" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "price": 799.00,
+    "stock": 18
+  }'
+```
+
+---
+
+### Scenario 9: Delete a Product by ID
+```bash
+curl -X DELETE "https://your-backend.up.railway.app/api/products/1" \
+  -H "Accept: application/json"
+```
+
+---
+
+### Scenario 10: Retrieve Inventory Statistics
+```bash
+curl -X GET "https://your-backend.up.railway.app/api/products/stats" \
+  -H "Accept: application/json"
+```
+
+---
+
+### Scenario 11: Upload Product Image (Cloudinary)
+Uploads an image file (`<= 5MB`). Files exceeding 5MB return `413 Payload Too Large`.
+
+```bash
+curl -X POST "https://your-backend.up.railway.app/api/upload" \
+  -F "image=@/path/to/product.jpg"
 ```
 

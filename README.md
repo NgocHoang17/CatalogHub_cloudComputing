@@ -1,6 +1,6 @@
 # 📦 CatalogHub: Cloud Computing Course Project
 
-[![CI Pipeline](https://github.com/huy/CatalogHub_cloudComputing/actions/workflows/ci.yml/badge.svg)](https://github.com/huy/CatalogHub_cloudComputing/actions/workflows/ci.yml)
+[![CI Pipeline](https://github.com/NgocHoang17/CatalogHub_cloudComputing/actions/workflows/ci.yml/badge.svg)](https://github.com/NgocHoang17/CatalogHub_cloudComputing/actions/workflows/ci.yml)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js-v20-339933?logo=node.js&logoColor=white)
 ![Express](https://img.shields.io/badge/Express-4.x-000000?logo=express&logoColor=white)
@@ -64,8 +64,10 @@ flowchart TD
 | **Database Client** | **mysql2** | High-performance MySQL driver with connection pooling |
 | **Frontend Framework** | **React 18 + Vite** | Component-based modern UI, lightning fast HMR and bundle compilation |
 | **Styling** | **Tailwind CSS** | Utility-first, responsive, zero-runtime CSS overhead |
+| **Image Storage** | **Cloudinary + Multer** | Secure multipart image uploads (max 5MB) with CDN delivery |
+| **Automated Testing** | **Vitest + Supertest** | Fast in-memory unit & API integration tests (zero live DB dependency) |
 | **Containerization** | **Docker & Docker Compose** | Multi-stage unprivileged builds for both Backend and Frontend |
-| **CI/CD** | **GitHub Actions** | Automated validation of syntax, builds, and Docker packaging |
+| **CI/CD** | **GitHub Actions** | Automated backend tests, TypeScript builds, and Docker packaging |
 
 ---
 
@@ -75,26 +77,38 @@ flowchart TD
 CatalogHub_cloudComputing/
 ├── .github/
 │   └── workflows/
-│       └── ci.yml               # Automated CI (lint, React build, Docker test)
+│       └── ci.yml               # Automated CI (Vitest tests, TS/Vite builds, Docker test)
 ├── client/                      # Frontend Application (Deploy to Cloudflare Pages)
 │   ├── public/
 │   │   ├── _redirects           # Cloudflare Pages SPA rewrite rules
 │   │   └── favicon.svg
 │   ├── src/
-│   │   ├── components/          # Modular React components
-│   │   │   ├── Navbar.jsx       # Header with live Cloud & DB status indicator
-│   │   │   ├── SearchBar.jsx    # Real-time search with debounce & sorting
-│   │   │   ├── CategoryFilter.jsx # Category pill selector
-│   │   │   ├── ProductCard.jsx  # Responsive product card with stock badges
-│   │   │   ├── AddProductModal.jsx # Validated modal for product creation
-│   │   │   └── Toast.jsx        # Notification alert system
+│   │   ├── components/          # Modular React TypeScript components
+│   │   │   ├── Navbar.tsx       # Header with live Cloud & DB status indicator
+│   │   │   ├── StatsCards.tsx   # Inventory KPI summary cards
+│   │   │   ├── SearchBar.tsx    # Real-time search with debounce & sorting
+│   │   │   ├── CategoryFilter.tsx # Category pill selector
+│   │   │   ├── StockFilter.tsx  # Stock status filter pills
+│   │   │   ├── ProductTable.tsx # Table view with edit/delete actions
+│   │   │   ├── ProductCard.tsx  # Grid card view with fallback images
+│   │   │   ├── StockBadge.tsx   # Shared stock status badge component
+│   │   │   ├── Pagination.tsx   # Page & limit controls
+│   │   │   ├── ImageUpload.tsx  # Cloudinary upload & URL preview control
+│   │   │   ├── AddProductModal.tsx    # Validated modal for product creation
+│   │   │   ├── EditProductModal.tsx   # Validated modal for product updates
+│   │   │   ├── DeleteConfirmModal.tsx # Confirmation dialog for deletion
+│   │   │   └── Toast.tsx        # Notification alert system
 │   │   ├── services/
-│   │   │   └── api.js           # Dynamic API client (local dev & production URL resolution)
-│   │   ├── App.jsx              # Main React Application
-│   │   ├── main.jsx             # React DOM root entry
+│   │   │   └── api.ts           # Typed API client (local dev & production URL resolution)
+│   │   ├── types/
+│   │   │   └── product.ts       # Shared frontend TypeScript interfaces
+│   │   ├── utils/
+│   │   │   └── format.ts        # Shared currency formatting helper
+│   │   ├── App.tsx              # Main React Application
+│   │   ├── main.tsx             # React DOM root entry
 │   │   └── index.css            # Tailwind CSS directives
-│   ├── package.json             # React 18, Vite, Tailwind CSS, Lucide
-│   ├── vite.config.js           # Vite build & local proxy config
+│   ├── package.json             # React 18, TypeScript, Vite 5, Tailwind CSS, Lucide
+│   ├── vite.config.ts           # Vite build & local proxy config
 │   ├── tailwind.config.js       # Tailwind configuration
 │   ├── Dockerfile               # Multi-stage Nginx Alpine container
 │   ├── nginx.conf               # Nginx SPA & caching configuration
@@ -102,39 +116,50 @@ CatalogHub_cloudComputing/
 ├── server/                      # Backend API (Deploy to Railway.app)
 │   ├── src/
 │   │   ├── config/
-│   │   │   ├── env.js           # Zod-validated environment configuration
-│   │   │   └── database.js      # Knex database connection with auto-retry
+│   │   │   ├── env.ts           # Zod-validated environment configuration
+│   │   │   ├── database.ts      # Knex database connection with auto-retry
+│   │   │   └── cloudinary.ts    # Cloudinary SDK configuration
 │   │   ├── database/
 │   │   │   ├── migrations/      # Knex schema migrations (Flyway equivalent)
 │   │   │   │   └── 20240101000000_create_products_table.js
-│   │   │   └── seeds/           # Initial sample data seeds
+│   │   │   └── seeds/           # Initial sample data seeds (27 products)
 │   │   │       └── 01_seed_products.js
 │   │   ├── controllers/         # HTTP request/response handlers
-│   │   │   └── product.controller.js
+│   │   │   └── product.controller.ts
 │   │   ├── services/            # Pure business logic (SKU uniqueness, metrics)
-│   │   │   └── product.service.js
+│   │   │   └── product.service.ts
 │   │   ├── repositories/        # Knex database queries / Data Access Objects
-│   │   │   └── product.repository.js
+│   │   │   └── product.repository.ts
 │   │   ├── schemas/             # Zod validation schemas
-│   │   │   └── product.schema.js
-│   │   ├── middlewares/         # Validation, Error, and Not Found middlewares
-│   │   │   ├── validate.middleware.js
-│   │   │   └── error.middleware.js
+│   │   │   └── product.schema.ts
+│   │   ├── middlewares/         # Validation, Upload, Error, and Not Found middlewares
+│   │   │   ├── validate.middleware.ts
+│   │   │   ├── upload.middleware.ts
+│   │   │   └── error.middleware.ts
 │   │   ├── routes/              # Express API routers
-│   │   │   ├── product.routes.js
-│   │   │   └── index.js
-│   │   ├── app.js               # Express application configuration
-│   │   └── server.js            # Bootstrap entrypoint (runs Knex migrations on boot)
+│   │   │   ├── product.routes.ts
+│   │   │   ├── upload.routes.ts
+│   │   │   └── index.ts
+│   │   ├── types/
+│   │   │   └── index.ts         # Backend TypeScript domain interfaces
+│   │   ├── app.ts               # Express application configuration
+│   │   └── server.ts            # Bootstrap entrypoint (runs Knex migrations & seeds on boot)
+│   ├── tests/                   # Vitest + Supertest automated test suite
+│   │   ├── product.schema.test.ts
+│   │   ├── product.service.test.ts
+│   │   ├── error.middleware.test.ts
+│   │   └── app.api.test.ts
+│   ├── vitest.config.ts         # Vitest test runner configuration
 │   ├── knexfile.js              # Knex migration and environment settings
-│   ├── package.json             # Express, Knex, mysql2, Zod, Helmet
+│   ├── package.json             # Express, TypeScript, Knex, mysql2, Zod, Helmet, Vitest
 │   ├── Dockerfile               # Multi-stage unprivileged Node.js Alpine container
-│   ├── railway.json             # Railway Nixpacks deployment configuration
+│   ├── railway.json             # Railway deployment configuration
 │   └── .dockerignore
 ├── docs/                        # Complete course deliverables
 │   ├── ARCHITECTURE.md          # Cloud architecture, design patterns, security, cost analysis
 │   ├── RAILWAY_MYSQL_SETUP.md   # Step-by-step Railway + MySQL private network guide & troubleshooting
 │   ├── CLOUDFLARE_PAGES_DEPLOY.md # Step-by-step Cloudflare Pages guide
-│   └── TEST_AND_API_GUIDE.md    # Ready-to-run cURL test scenarios & API schema verification
+│   └── TEST_AND_API_GUIDE.md    # Automated tests, cURL scenarios & API verification
 ├── docker-compose.yml           # Complete local fullstack orchestration
 ├── .gitignore                   # Monorepo gitignore
 └── README.md                    # Project documentation
@@ -177,6 +202,12 @@ docker compose up --build
    npm run seed         # Populate seed data (knex seed:run)
    ```
 
+4. **Run Automated Backend Tests (No live MySQL required):**
+   ```bash
+   cd server
+   npm test             # Run Vitest + Supertest suite (32 tests)
+   ```
+
 ---
 
 ## 📡 REST API Reference
@@ -184,7 +215,12 @@ docker compose up --build
 | Method | Endpoint | Description | Validation |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/health` | System health, DB latency, and cloud provider telemetry | None |
-| `GET` | `/api/products` | Search products with `?search=...&category=...&sortBy=...` | Zod Query Schema |
+| `GET` | `/api/products` | Search products with `?search=...&category=...&stockStatus=...&sortBy=...&order=...&page=...&limit=...` | Zod Query Schema |
 | `POST` | `/api/products` | Add a new product (checks SKU uniqueness) | Zod Body Schema |
+| `GET` | `/api/products/:id` | Retrieve a single product by numeric ID | Zod Param Schema |
+| `PUT` | `/api/products/:id` | Update an existing product (rejects empty `{}` body) | Zod Param + Body Schema |
+| `DELETE` | `/api/products/:id` | Permanently delete a product by numeric ID | Zod Param Schema |
 | `GET` | `/api/products/categories` | Retrieve unique list of categories | None |
+| `GET` | `/api/products/stats` | Retrieve inventory KPI statistics (total products, value, low/out of stock) | None |
+| `POST` | `/api/upload` | Upload a product image (`multipart/form-data`, field `image`, max 5MB) to Cloudinary | Multer File Filter & Limit |
 
